@@ -22,6 +22,7 @@ export interface Opt {
   c?: number; // стоимость в политкапитале
   req?: (s: GameState) => boolean;
   reqText?: string;
+  settlement?: { countryId: string; government: string; leader: string; ideology: string; summary: string };
 }
 
 export interface GEvent {
@@ -30,9 +31,11 @@ export interface GEvent {
   title: string;
   text: string;
   opts: Opt[];
-  at: [number, number]; // точная историческая дата [год, месяц]
+  at?: [number, number]; // историческая дата [год, месяц]; альтернативные события используют показатели/условия
+  trigger?: (s: GameState) => boolean;
   cond?: (s: GameState) => boolean;
-  hist: true;
+  hist?: true;
+  campaignId?: string;
 }
 
 export interface FocusNode {
@@ -98,6 +101,7 @@ export interface Rival {
   from: number;
   to: number;
   kind: "parl" | "lib" | "left" | "nat" | "other";
+  condition?: (s: GameState) => boolean;
 }
 
 export interface Org {
@@ -107,8 +111,9 @@ export interface Org {
   ide: string;
   p: number;
   from: number;
-  to: number; // реальный год роспуска/запрета (9999 = существует)
+  to: number; // год завершения; 9999 = существует
   fate: string;
+  condition?: (s: GameState) => boolean;
 }
 
 export interface OrgState {

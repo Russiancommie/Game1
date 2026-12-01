@@ -1,10 +1,11 @@
 import type { CampaignScenario } from "../types";
+import { URAN_CONFLICTS, URAN_WARS } from "./campaigns_uran";
 
 /**
- * Historical campaign catalogue. Factions and named leaders are real; selected
- * alternative endings are explicitly identified in their outcome summaries.
+ * Campaigns based on historical conflicts. Documented outcomes and player-made
+ * counterfactual branches are distinguished explicitly in the scenario text.
  */
-export const WARS: CampaignScenario[] = [
+const BASE_WARS: CampaignScenario[] = [
   {
     id: "somalia-war", kind: "war", title: "Гражданская война в Сомали", countryId: "SO", years: [2006, 2026],
     background: "В 2006 году Союз исламских судов установил контроль над значительной частью юга страны. Вмешательство Эфиопии поддержало Переходное федеральное правительство; позднее конфликт продолжился вокруг федерального центра и «Аш-Шабаб».",
@@ -139,7 +140,7 @@ export const WARS: CampaignScenario[] = [
   },
 ];
 
-export const POLITICAL_CONFLICTS: CampaignScenario[] = [
+const BASE_POLITICAL_CONFLICTS: CampaignScenario[] = [
   {
     id: "euromaidan", kind: "political", title: "Евромайдан и Антимайдан", countryId: "UA", years: [2013, 2014],
     background: "Протесты начались после приостановки подготовки соглашения об ассоциации Украины с ЕС. Евромайдан и Антимайдан объединяли разные группы; игровые фракционные победы показывают альтернативные исходы, а не заменяют исторические факты.",
@@ -279,4 +280,6 @@ export const POLITICAL_CONFLICTS: CampaignScenario[] = [
   },
 ];
 
+export const WARS: CampaignScenario[] = [...BASE_WARS, ...URAN_WARS];
+export const POLITICAL_CONFLICTS: CampaignScenario[] = [...BASE_POLITICAL_CONFLICTS, ...URAN_CONFLICTS];
 export const ALL_CAMPAIGNS: CampaignScenario[] = [...WARS, ...POLITICAL_CONFLICTS];

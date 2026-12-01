@@ -8,11 +8,12 @@ import { ORGS, RIVALS } from "./data/parties";
 import { FOCUS, FOCUS_BY_ID } from "./data/focus";
 import { BILLS, BUDGETS, MINISTRIES, govSupport, primeMinister } from "./data/gov";
 import { REAL_EVENTS } from "./data/events_real";
+import { GEN_EVENTS } from "./data/events_gen";
 import { ALL_CAMPAIGNS } from "./data/campaigns";
 
-export const SAVE_KEY = "kreml2k_prealpha_v3";
-export const LEGACY_SAVE_KEY = "er_sim_v2";
-export const ALL_EVENTS: GEvent[] = REAL_EVENTS;
+export const SAVE_KEY = "kreml2k_uran_0_5_0";
+export const LEGACY_SAVE_KEYS = ["kreml2k_prealpha_v3", "er_sim_v2"];
+export const ALL_EVENTS: GEvent[] = [...REAL_EVENTS, ...GEN_EVENTS];
 export const CAMPAIGN_BY_ID = Object.fromEntries(ALL_CAMPAIGNS.map((campaign) => [campaign.id, campaign]));
 export const EV_BY_ID: Record<string, GEvent> = Object.fromEntries(ALL_EVENTS.map((e) => [e.id, e]));
 export const DIFF_BY_ID = Object.fromEntries(DIFFS.map((d) => [d.id, d]));
@@ -34,12 +35,18 @@ export function leaderOf(facId: string, year: number): string {
   return name;
 }
 
-export function fmt(text: string, s: GameState): string {
+export function fmt(text: string, s: GameState, event?: GEvent): string {
+  const scenario = event?.campaignId ? CAMPAIGN_BY_ID[event.campaignId] as CampaignScenario | undefined : undefined;
+  const countryResult = scenario ? s.settlements[scenario.countryId] : undefined;
   return text
     .replace(/\{L:(\w+)\}/g, (_m, id) => leaderOf(id, s.year))
     .replace(/\{PM\}/g, primeMinister(s.year, s.month))
     .replace(/\{PRES\}/g, CANDIDATES.find((c) => c.id === s.president)?.name ?? "Президент")
-    .replace(/\{PARTY\}/g, s.partyName || "Единая Россия");
+    .replace(/\{PARTY\}/g, s.partyName || "Единая Россия")
+    .replace(/\{LEADER\}/g, countryResult?.leader ?? "не определён")
+    .replace(/\{GOVERNMENT\}/g, countryResult?.government ?? "переходное правительство")
+    .replace(/\{IDEOLOGY\}/g, countryResult?.ideology ?? "политический курс не определён")
+    .replace(/\{STAT_(ap|pc|fd|un|stb|ec|lv|ml|pr|fr|co)\}/g, (_m, key: StatKey) => String(Math.round(s.st[key])));
 }
 
 export interface NewGameOptions { playAs?: string; customMember?: Member }
@@ -50,7 +57,7 @@ export function newGame(diff: DiffId, options: NewGameOptions = {}): GameState {
   const customMembers = options.customMember ? [options.customMember] : [];
   const playAs = options.playAs ?? "putin";
   const s: GameState = {
-    v: 3, diff, year: 2003, month: 1,
+    v: 4, diff, year: 2003, month: 1,
     st: { ...START_STATS, pc: START_STATS.pc + (diff === "sandbox" ? 30 : 0) },
     oil: OIL_BY_YEAR[2003],
     ide: { con: 24, cen: 19, sta: 17, pop: 9, lib: 6, nat: 6, eur: 5, soc: 5, com: 4, isl: 2.5, scl: 2.5 },
@@ -99,11 +106,13 @@ export function normalizeSave(value: unknown): GameState | null {
   return {
     ...base,
     ...raw,
-    v: 3,
+    v: 4,
     partyName: typeof raw.partyName === "string" && raw.partyName.trim() ? raw.partyName.trim().slice(0, 48) : DEFAULT_PARTY_NAME,
     playAs: typeof raw.playAs === "string" ? raw.playAs : "putin",
     customMembers,
     mem,
+    riv: { ...base.riv, ...(raw.riv ?? {}) },
+    org: { ...base.org, ...(raw.org ?? {}) },
     campaigns: { ...base.campaigns, ...(raw.campaigns ?? {}) },
     relations: raw.relations ?? {},
     settlements: raw.settlements ?? {},
@@ -198,21 +207,33 @@ export function orgInfo(s: GameState, id: string) {
 }
 
 // ───────── События ─────────
-export function eventOptions(ev: GEvent): Opt[] {
-  const opts = ev.opts.slice();
-  if (!opts.some((o) => Object.keys(o.e).length === 0)) opts.push({ t: ev.hist ? "Не вмешиваться" : "Не реагировать", e: ev.hist ? { ap: -1 } : {} });
+export function eventOptions(ev: GEvent, state?: GameState): Opt[] {
+  const opts = ev.opts.filter((option) => !state || !option.req || option.req(state));
+  if (!opts.some((option) => Object.keys(option.e).length === 0)) opts.push({ t: ev.hist ? "Не вмешиваться" : "Не реагировать", e: ev.hist ? { ap: -1 } : {} });
   return opts;
 }
 
 export function resolveEvent(s0: GameState, evId: string, idx: number): GameState {
-  const s = clone(s0);
   const ev = EV_BY_ID[evId];
-  if (!ev) { s.queue = s.queue.filter((x) => x !== evId); return s; }
-  const opt = eventOptions(ev)[idx];
-  if (!opt) return s;
-  if (opt.c && s.st.pc < opt.c) return s0;
+  if (!ev) {
+    const missing = clone(s0);
+    missing.queue = missing.queue.filter((x) => x !== evId);
+    return missing;
+  }
+  const opt = eventOptions(ev, s0)[idx];
+  if (!opt || (opt.c && s0.st.pc < opt.c)) return s0;
+  const s = clone(s0);
   if (opt.c) s.st.pc -= opt.c;
   applyEff(s, opt.e);
+  if (opt.settlement) {
+    s.settlements[opt.settlement.countryId] = {
+      scenarioId: ev.campaignId ?? ev.id,
+      government: opt.settlement.government,
+      leader: opt.settlement.leader,
+      ideology: opt.settlement.ideology,
+      summary: opt.settlement.summary,
+    };
+  }
   s.queue = s.queue.filter((x) => x !== evId);
   s.log.unshift(`${dateStr(s)}: ${ev.title} → ${opt.t}`);
   if (s.log.length > 120) s.log.length = 120;
@@ -252,11 +273,12 @@ export function selectCampaignFaction(s0: GameState, campaignId: string, sideId:
   return s;
 }
 
-export type SupportMethod = "diplomatic" | "funding" | "advisers";
+export type SupportMethod = "diplomatic" | "funding" | "advisers" | "military";
 const SUPPORT_ACTIONS: Record<SupportMethod, { pc: number; fd: number; points: number; relation: number; effect: Eff; label: string }> = {
   diplomatic: { pc: 3, fd: 0, points: 22, relation: 3, effect: { pr: 0.5 }, label: "Дипломатическая поддержка" },
   funding: { pc: 0, fd: 25, points: 34, relation: 5, effect: { ap: -0.2 }, label: "Финансовая помощь" },
   advisers: { pc: 5, fd: 20, points: 45, relation: 7, effect: { ml: -0.5, pr: -0.5 }, label: "Советники и материальная помощь" },
+  military: { pc: 4, fd: 35, points: 48, relation: -2, effect: { ml: 1, stb: -0.25 }, label: "Военная помощь и планирование операции" },
 };
 
 export function finishCampaign(s0: GameState, campaignId: string, historical = false): GameState {
@@ -309,16 +331,18 @@ export function interveneInCampaign(s0: GameState, campaignId: string, method: S
 
 function eligible(s: GameState, ev: GEvent): boolean {
   if (s.fired.includes(ev.id)) return false;
-  if (ev.at[0] !== s.year || ev.at[1] !== s.month) return false;
-  if (ev.cond && !ev.cond(s)) return false;
+  const active = ev.at
+    ? ev.at[0] === s.year && ev.at[1] === s.month
+    : !!ev.trigger?.(s);
+  if (!active || (ev.cond && !ev.cond(s))) return false;
   return true;
 }
 
 // ───────── Начало месяца ─────────
 function genMonth(s: GameState) {
   s.queue = [];
-  const datedHistory = REAL_EVENTS.filter((event) => eligible(s, event));
-  for (const event of datedHistory) { s.queue.push(event.id); s.fired.push(event.id); }
+  const activeEvents = ALL_EVENTS.filter((event) => eligible(s, event));
+  for (const event of activeEvents) { s.queue.push(event.id); s.fired.push(event.id); }
   // законопроекты
   if (s.billTried.length && s.month === 1) s.billTried = [];
   const el = BILLS.filter((b) => s.year >= b.y1 && s.year <= b.y2 && !s.passed.includes(b.id) && !s.billTried.includes(b.id));
@@ -390,9 +414,10 @@ function monthlyDynamics(s: GameState) {
   for (const r of RIVALS) {
     const rs = s.riv[r.id];
     if (!rs.alive) {
-      if (rs.r < 0 && s.month === 1 && s.year >= r.from && s.year <= r.to) {
+      const becomesViable = r.condition ? r.condition(s) : s.month === 1 && s.year >= r.from && s.year <= r.to;
+      if (rs.r < 0 && becomesViable) {
         rs.alive = true; rs.r = r.r * 0.8;
-        s.log.unshift(`${dateStr(s)}: появилась партия «${r.name}»`);
+        s.log.unshift(`${dateStr(s)}: появилась партия «${r.name}» — её электоральная база достигла порога`);
       }
       continue;
     }
@@ -410,7 +435,8 @@ function monthlyDynamics(s: GameState) {
   for (const o of ORGS) {
     const os = s.org[o.id];
     if (os.status === "pending") {
-      if (s.month === 1 && s.year >= o.from) { os.status = "active"; os.p = o.p; s.log.unshift(`${dateStr(s)}: появилась организация «${o.name}»`); }
+      const reachesBase = o.condition ? o.condition(s) : s.month === 1 && s.year >= o.from;
+      if (reachesBase) { os.status = "active"; os.p = o.p; s.log.unshift(`${dateStr(s)}: появилась организация «${o.name}» — её социальная база достигла порога`); }
       continue;
     }
     if (os.status !== "active" && os.status !== "coopted") continue;

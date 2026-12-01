@@ -22,7 +22,19 @@ const R_ROWS: RRow[] = [
   ["zp", "«За правду»", "Захар Прилепин", "nat", 1.5, 2020, 2021, "nat"],
   ["progress", "Партия прогресса", "Алексей Навальный", "lib", 1, 2012, 2018, "lib"],
 ];
-export const RIVALS: Rival[] = R_ROWS.map(([id, name, leader, ide, r, from, to, kind]) => ({ id, name, leader, ide, r, from, to, kind }));
+const BASE_RIVALS: Rival[] = R_ROWS.map(([id, name, leader, ide, r, from, to, kind]) => ({ id, name, leader, ide, r, from, to, kind }));
+
+/** Small parties enter play when their social/economic base is present, not on a calendar year. */
+const URAN_RIVALS: Rival[] = [
+  { id: "rassvet", name: "Партия «Рассвет»", leader: "Инициативная группа «Рассвет»", ide: "soc", r: 1.2, from: 9999, to: 9999, kind: "left", condition: (s) => (s.ide.soc ?? 0) >= 7 && s.st.fr >= 32 },
+  { id: "green-party", name: "Российская экологическая партия «Зелёные»", leader: "Андрей Нагибин", ide: "other", r: 1.1, from: 9999, to: 9999, kind: "other", condition: (s) => s.st.fr >= 48 && s.st.lv <= 58 },
+  { id: "party-deed", name: "«Партия Дела»", leader: "Константин Бабкин", ide: "pop", r: 1.3, from: 9999, to: 9999, kind: "other", condition: (s) => s.st.ec >= 52 && s.st.co < 68 },
+  { id: "pensioners-small", name: "Российская партия пенсионеров за социальную справедливость", leader: "Региональные отделения и пенсионные союзы", ide: "soc", r: 1.4, from: 9999, to: 9999, kind: "left", condition: (s) => s.st.lv < 47 && s.st.ap < 65 },
+  { id: "civil-force", name: "«Гражданская сила»", leader: "Александр Рявкин", ide: "lib", r: 0.8, from: 9999, to: 9999, kind: "lib", condition: (s) => s.st.fr >= 42 && s.st.co >= 45 },
+  { id: "dem-russia", name: "Демократическая партия России", leader: "Андрей Богданов", ide: "lib", r: 1.1, from: 9999, to: 9999, kind: "lib", condition: (s) => (s.ide.lib ?? 0) >= 8 && s.st.fr >= 35 },
+  { id: "direct-democracy", name: "Партия прямой демократии", leader: "Региональные инициативные группы", ide: "lib", r: 0.9, from: 9999, to: 9999, kind: "lib", condition: (s) => s.st.fr >= 58 && s.st.stb >= 32 },
+];
+export const RIVALS: Rival[] = [...BASE_RIVALS, ...URAN_RIVALS];
 
 type ORow = [string, string, string, string, number, number, number, string];
 const O_ROWS: ORow[] = [
@@ -65,4 +77,28 @@ const O_ROWS: ORow[] = [
   ["zaprava", "Движение «Право на оружие»", "Мария Бутина", "lib", 3, 2011, 2014, "приостановлено"],
   ["narodsobor", "Народный собор", "Виталий Милонов, Захар Прилепин и др.", "con", 7, 2012, 9999, "консервативная площадка"],
 ];
-export const ORGS: Org[] = O_ROWS.map(([id, name, leader, ide, p, from, to, fate]) => ({ id, name, leader, ide, p, from, to, fate }));
+const BASE_ORGS: Org[] = O_ROWS.map(([id, name, leader, ide, p, from, to, fate]) => ({ id, name, leader, ide, p, from, to, fate }));
+
+/** 19 additional movements and civic organizations; activation is indicator-driven rather than date-driven. */
+const URAN_ORGS: Org[] = [
+  { id: "nsdr", name: "НСДР", leader: "Денис Малиновский", ide: "nat", p: 7, from: 2004, to: 9999, fate: "политическое движение; численность в симуляторе условна", condition: (s) => s.st.pr < 48 && s.st.stb < 58 },
+  { id: "union-marxists", name: "Союз марксистов", leader: "Коллективное руководство", ide: "com", p: 8, from: 2004, to: 9999, fate: "развивается при росте левых и профсоюзных настроений", condition: (s) => (s.ide.com ?? 0) + (s.ide.soc ?? 0) >= 10 },
+  { id: "russian-maoists", name: "Российская маоистская партия", leader: "Центральный комитет", ide: "com", p: 4, from: 2004, to: 9999, fate: "малая марксистско-ленинская организация", condition: (s) => (s.ide.com ?? 0) >= 7 && s.st.lv < 55 },
+  { id: "revolutionary-workers", name: "Революционная рабочая партия", leader: "Коллективный актив", ide: "com", p: 6, from: 2004, to: 9999, fate: "зависит от силы трудовых организаций", condition: (s) => (s.ide.com ?? 0) >= 6 && s.st.lv < 50 },
+  { id: "united-communist-party", name: "Объединённая коммунистическая партия", leader: "Центральный комитет", ide: "com", p: 5, from: 2004, to: 9999, fate: "коалиция малых коммунистических групп", condition: (s) => (s.ide.com ?? 0) >= 6.5 && s.st.fr > 25 },
+  { id: "revolutionary-marxists", name: "Организация «Революционные марксисты»", leader: "Организационный комитет", ide: "com", p: 4, from: 2004, to: 9999, fate: "активизируется при социальном кризисе и левой мобилизации", condition: (s) => (s.ide.com ?? 0) + (s.ide.soc ?? 0) >= 14 && s.st.stb < 55 },
+  { id: "workers-politics", name: "Кружок «Рабочая политика»", leader: "Редакционная коллегия", ide: "com", p: 3, from: 2004, to: 9999, fate: "локальная образовательная и профсоюзная сеть", condition: (s) => s.st.lv < 48 && (s.ide.com ?? 0) >= 5 },
+  { id: "red-youth", name: "Союз красной молодёжи", leader: "Студенческие комитеты", ide: "com", p: 4, from: 2004, to: 9999, fate: "молодёжные отделения растут вместе с левыми идеями", condition: (s) => (s.ide.com ?? 0) + (s.ide.soc ?? 0) >= 13 },
+  { id: "socialist-alternative", name: "«Социалистическая альтернатива»", leader: "Региональные ячейки", ide: "soc", p: 5, from: 2004, to: 9999, fate: "малое социалистическое движение", condition: (s) => (s.ide.soc ?? 0) >= 7 && s.st.fr > 30 },
+  { id: "labor-solidarity", name: "Объединение «Трудовая солидарность»", leader: "Профсоюзный совет", ide: "soc", p: 6, from: 2004, to: 9999, fate: "сила зависит от уровня жизни и профсоюзного участия", condition: (s) => s.st.lv < 52 && s.st.fr > 25 },
+  { id: "red-initiative", name: "Движение «Красная инициатива»", leader: "Координационный совет", ide: "com", p: 3, from: 2004, to: 9999, fate: "студенческое марксистское объединение", condition: (s) => (s.ide.com ?? 0) >= 5.5 && s.st.ap < 60 },
+  { id: "workers-councils", name: "Союз независимых рабочих советов", leader: "Совет трудовых коллективов", ide: "soc", p: 5, from: 2004, to: 9999, fate: "объединяет локальные стачечные и переговорные комитеты", condition: (s) => s.st.lv < 45 && s.st.un < 62 },
+  { id: "left-front-regions", name: "Региональный левый фронт", leader: "Региональные координаторы", ide: "com", p: 5, from: 2004, to: 9999, fate: "коалиция активируется при слабости правящих фракций", condition: (s) => (s.ide.com ?? 0) >= 5 && s.st.ap < 48 },
+  { id: "green-left", name: "Экологическое движение «Зелёная левая»", leader: "Совет экологических инициатив", ide: "other", p: 4, from: 2004, to: 9999, fate: "экологическая повестка соединяется с трудовыми правами", condition: (s) => s.st.fr >= 40 && s.st.lv < 58 },
+  { id: "regional-federalists", name: "Союз регионального самоуправления", leader: "Совет муниципальных депутатов", ide: "pop", p: 5, from: 2004, to: 9999, fate: "коалиция требует бюджетной и муниципальной автономии", condition: (s) => s.st.un < 55 && s.st.fr > 30 },
+  { id: "civic-rights", name: "Коалиция гражданских прав и свобод", leader: "Совет правозащитных организаций", ide: "lib", p: 5, from: 2004, to: 9999, fate: "расширяется при росте запроса на независимый надзор", condition: (s) => s.st.fr < 42 && s.st.ap < 60 },
+  { id: "antiwar-committee", name: "Комитет гражданского мира", leader: "Координационная группа", ide: "lib", p: 4, from: 2004, to: 9999, fate: "общественная сеть за переговоры и гражданскую защиту", condition: (s) => s.st.ml > 48 && s.st.pr < 55 },
+  { id: "anti-corruption-circles", name: "Сеть общественного контроля и антикоррупционных кружков", leader: "Региональные наблюдатели", ide: "lib", p: 6, from: 2004, to: 9999, fate: "политическое влияние зависит от коррупции и свобод", condition: (s) => s.st.co > 58 && s.st.fr > 28 },
+  { id: "community-councils", name: "Общероссийский союз местных инициатив", leader: "Совет общественных палат", ide: "pop", p: 4, from: 2004, to: 9999, fate: "объединяет локальные инициативы и общественные советы", condition: (s) => s.st.stb < 48 && s.st.un < 60 },
+];
+export const ORGS: Org[] = [...BASE_ORGS, ...URAN_ORGS];

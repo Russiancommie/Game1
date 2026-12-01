@@ -1,8 +1,9 @@
 import type { GEvent } from "../types";
+import { URAN_EVENTS } from "./events_uran";
 
 /**
- * Random template events were intentionally removed: only dated historical
- * records from events_real.ts are fed to the monthly event queue.
- * Focus decisions remain handled by the focus-tree engine, not this catalogue.
+ * The Uran catalogue is deterministic and campaign/indicator-triggered, never
+ * randomly scheduled. Its 137 alternative-history events only unlock after a
+ * player resolves a conflict and chooses a follow-up policy.
  */
-export const GEN_EVENTS: GEvent[] = [];
+export const GEN_EVENTS: GEvent[] = URAN_EVENTS;

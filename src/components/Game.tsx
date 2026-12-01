@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { DiffId, GameState } from "@/game/types";
 import { DIFFS, FACTIONS, IDEOLOGIES, SUBS } from "@/game/data/core";
-import { ALL_EVENTS, LEGACY_SAVE_KEY, SAVE_KEY, createCustomMember, dateStr, normalizeSave, newGame, nextMonth, finalScore } from "@/game/engine";
+import { ALL_EVENTS, LEGACY_SAVE_KEYS, SAVE_KEY, createCustomMember, dateStr, normalizeSave, newGame, nextMonth, finalScore } from "@/game/engine";
 import type { ElectionReport } from "@/game/engine";
 import { FOCUS } from "@/game/data/focus";
 import { MEMBERS } from "@/game/data/people";
@@ -30,6 +30,14 @@ const CUSTOM_CHARACTERS = ["Дипломат", "Организатор", "Тех
 const CUSTOM_ECONOMIES = ["Рыночный прагматик", "Социальный государственник", "Плановый модернизатор", "Государственный индустриалист"];
 const CUSTOM_TRAITS = ["переговорщик", "реформатор", "антикоррупционер", "патриот", "организатор", "социальный лидер", "цифровизатор", "популярный оратор"];
 
+function storedSave() {
+  for (const key of [SAVE_KEY, ...LEGACY_SAVE_KEYS]) {
+    const value = localStorage.getItem(key);
+    if (value) return value;
+  }
+  return null;
+}
+
 export default function Game() {
   const [s, setS] = useState<GameState | null>(null);
   const [ready, setReady] = useState(false);
@@ -48,7 +56,7 @@ export default function Game() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       try {
-        const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+        const raw = storedSave();
         if (raw) setHasSave(true);
       } catch { /* ignore */ }
       setReady(true);
@@ -64,7 +72,7 @@ export default function Game() {
 
   const load = () => {
     try {
-      const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
+      const raw = storedSave();
       if (!raw) return;
       const restored = normalizeSave(JSON.parse(raw));
       if (restored) { setS(restored); setTab("ov"); }
@@ -91,13 +99,13 @@ export default function Game() {
           <div className="absolute -right-12 -top-24 h-72 w-72 rounded-full bg-red-950/25 blur-3xl" />
           <div className="relative">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full border border-amber-800/70 bg-amber-950/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.2em] text-amber-200">Политическая стратегия · 2003–2026</span>
+              <span className="rounded-full border border-amber-800/70 bg-amber-950/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.2em] text-amber-200">Альфа 0.5.0 · кодовое имя «Уран» · 2003–2026</span>
               {hasSave && <Btn kind="good" onClick={load}>▶ Продолжить сохранённую игру</Btn>}
             </div>
             <h1 className="mt-4 text-5xl font-black tracking-tight text-white md:text-7xl">Кремль:<span className="text-red-400">2K</span></h1>
-            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-300 md:text-base">Историческая политическая стратегия о партии, фракциях и внешней политике. Выбирайте лидера, ведите курс через датированные события, меняйте идеологию, участвуйте в войнах и конфликтах, влияйте на правительства других стран.</p>
+            <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-300 md:text-base">Политическая стратегия о партии, фракциях и внешней политике. Исторические события привязаны к датам, а альтернативные цепочки — к исходам войн, конфликтов и показателям страны. Выбирайте лидера, меняйте идеологию и влияйте на правительства других государств.</p>
             <div className="mt-5 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-slate-200"><b className="text-amber-200">{ALL_EVENTS.length}</b> датированных исторических событий</span>
+              <span className="rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-slate-200"><b className="text-amber-200">{ALL_EVENTS.length}</b> исторических и альтернативных событий</span>
               <span className="rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-slate-200"><b className="text-sky-200">{FOCUS.length}</b> решений в 4 деревьях</span>
               <span className="rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-slate-200"><b className="text-emerald-200">{MEMBERS.length}</b> партийцев</span>
               <span className="rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-slate-200"><b className="text-violet-200">{IDEOLOGIES.length}</b> идеологий · {SUBS.length} субидеологий</span>
@@ -181,7 +189,7 @@ export default function Game() {
 
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4 text-xs text-slate-500">
           <span>Сохранение работает автоматически в браузере.</span>
-          <span className="font-semibold tracking-wide text-amber-300">Версия: Пре-Альфа</span>
+          <span className="font-semibold tracking-wide text-amber-300">Альфа 0.5.0 · «Уран»</span>
         </footer>
       </main>
     );
@@ -240,7 +248,7 @@ export default function Game() {
             {hasEvents ? `Нужно решить события: ${s.queue.length}` : pending ? "Ожидает решения: " + (pending.type === "election" ? "выборы" : "съезд партии") : s.over ? "Игра окончена" : "Все дела месяца сделаны — можно идти дальше."}
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-wider text-amber-300 sm:text-[10px]">Версия: Пре-Альфа</span>
+            <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-wider text-amber-300 sm:text-[10px]">Альфа 0.5.0 · «Уран»</span>
             <Btn disabled={!can} onClick={() => set(nextMonth(s))} className="px-6 py-2 text-base">Следующий месяц ▶</Btn>
           </div>
         </div>

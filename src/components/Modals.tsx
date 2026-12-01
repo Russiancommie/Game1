@@ -21,15 +21,15 @@ export function EventModal({ s, set }: { s: GameState; set: (n: GameState) => vo
   const ev = EV_BY_ID[id];
   if (!ev) return null;
   const hide = DIFF_BY_ID[s.diff].hide;
-  const opts = eventOptions(ev);
+  const opts = eventOptions(ev, s);
   return (
     <Shell>
       <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
-        <span className={`rounded px-2 py-0.5 ${ev.hist ? "bg-amber-900 text-amber-200" : "bg-slate-700"}`}>{ev.hist ? "📜 Историческое событие" : ev.cat}</span>
+        <span className={`rounded px-2 py-0.5 ${ev.hist ? "bg-amber-900 text-amber-200" : "bg-sky-900 text-sky-200"}`}>{ev.hist ? "📜 Историческое событие" : `⚡ ${ev.cat}`}</span>
         <span>Событий в очереди: {s.queue.length}</span>
       </div>
-      <h2 className="text-xl font-bold text-white">{fmt(ev.title, s)}</h2>
-      <p className="mt-2 text-slate-200">{fmt(ev.text, s)}</p>
+      <h2 className="text-xl font-bold text-white">{fmt(ev.title, s, ev)}</h2>
+      <p className="mt-2 text-slate-200">{fmt(ev.text, s, ev)}</p>
       <div className="mt-4 space-y-2">
         {opts.map((o, i) => (
           <button key={i} disabled={!!o.c && s.st.pc < o.c} onClick={() => resolveEvent(s, id, i) !== s && set(resolveEvent(s, id, i))} className="w-full rounded-lg border border-slate-600 bg-slate-900/70 p-3 text-left transition hover:border-sky-500 hover:bg-slate-700 disabled:opacity-40">

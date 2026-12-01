@@ -110,6 +110,7 @@ export function CampaignCard({ scenario, s, set, compact = false }: CampaignProp
               <Btn kind="ghost" disabled={!selectedFaction || resolved || s.st.pc < 3} onClick={() => set(interveneInCampaign(s, scenario.id, "diplomatic"))}>Дипломатия · −3 ПК / +22</Btn>
               <Btn kind="ghost" disabled={!selectedFaction || resolved || s.st.fd < 25} onClick={() => set(interveneInCampaign(s, scenario.id, "funding"))}>Финансирование · −25 млн / +34</Btn>
               <Btn kind="ghost" disabled={!selectedFaction || resolved || s.st.pc < 5 || s.st.fd < 20} onClick={() => set(interveneInCampaign(s, scenario.id, "advisers"))}>Советники · −5 ПК, −20 млн / +45</Btn>
+              {scenario.kind === "war" && <Btn kind="danger" disabled={!selectedFaction || resolved || s.st.pc < 4 || s.st.fd < 35} onClick={() => set(interveneInCampaign(s, scenario.id, "military"))}>Военная поддержка · −4 ПК, −35 млн / +48</Btn>}
               <Btn kind="good" disabled={resolved} onClick={() => set(finishCampaign(s, scenario.id, true))}>Принять исторический исход</Btn>
             </div>
           </div>

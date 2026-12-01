@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Кремль:2K — Пре-Альфа",
-  description: "Политическая стратегия о событиях, фракциях, идеологиях, войнах, дипломатии и выборе курса России.",
+  title: "Кремль:2K — Альфа 0.5.0 «Уран»",
+  description: "Политическая стратегия с историческими событиями, нелинейными конфликтами, войнами и индикаторными альтернативными цепочками.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
