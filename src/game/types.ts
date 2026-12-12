@@ -199,6 +199,20 @@ export interface CountrySettlement {
   summary: string;
 }
 
+export type TreatyType = "trade" | "science" | "nonAggression" | "strategic";
+
+export interface DiplomaticTreaty {
+  type: TreatyType;
+  signedAt: number;
+  expiresAt: number;
+}
+
+export interface ElectionInfluenceState {
+  points: number;
+  attempts: number;
+  resultAt?: number;
+}
+
 export interface GameState {
   v: number;
   diff: DiffId;
@@ -236,6 +250,8 @@ export interface GameState {
   campaigns: Record<string, CampaignProgress>;
   relations: Record<string, number>;
   settlements: Record<string, CountrySettlement>;
+  treaties: Record<string, DiplomaticTreaty[]>;
+  electionInfluence: Record<string, ElectionInfluenceState>;
   log: string[];
   pending: { type: "election" | "congress"; id: string } | null;
   over: null | { win: boolean; title: string; text: string };

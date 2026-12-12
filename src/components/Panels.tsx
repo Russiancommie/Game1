@@ -403,7 +403,7 @@ export function Systems({ s }: { s: GameState }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-400">Системы меняются через ветки деревьев решений и события. Эффекты показаны за год.</p>
-      {block("10 типов экономики", ECONOMIES, s.eco)}
+      {block(`${ECONOMIES.length} экономических доктрин`, ECONOMIES, s.eco)}
       {block("15 типов госустройства", STATES, s.gov)}
       {block("9 типов парламента", PARLIAMENTS, s.par)}
     </div>

@@ -3,10 +3,18 @@ import { useMemo, useState } from "react";
 import { ALL_CAMPAIGNS } from "@/game/data/campaigns";
 import { WORLD_COUNTRIES, type WorldCountry } from "@/game/data/world";
 import type { DiplomacyAction } from "@/game/engine";
-import { diplomacyAction } from "@/game/engine";
-import type { GameState } from "@/game/types";
+import {
+  DIPLOMACY_TREATIES,
+  ELECTION_INFLUENCE_COST,
+  diplomacyAction,
+  influenceForeignElection,
+  isTreatyActive,
+  monthOrdinalLabel,
+  signDiplomaticTreaty,
+} from "@/game/engine";
+import type { GameState, TreatyType } from "@/game/types";
 import { CampaignCard } from "./CampaignPanels";
-import { Btn, Flag, Panel } from "./ui";
+import { Bar, Btn, Flag, Panel } from "./ui";
 
 function relationLabel(value: number) {
   if (value >= 60) return "Партнёрские";
@@ -24,10 +32,20 @@ export function ForeignPolicy({ s, set }: { s: GameState; set: (state: GameState
   ), [query]);
   const campaigns = selected ? ALL_CAMPAIGNS.filter((campaign) => campaign.countryId === selected.id) : [];
   const settlement = selected ? s.settlements[selected.id] : undefined;
+  const relation = selected ? s.relations[selected.id] ?? 0 : 0;
+  const electionProgress: GameState["electionInfluence"][string] = selected ? s.electionInfluence?.[selected.id] ?? { points: 0, attempts: 0 } : { points: 0, attempts: 0 };
 
   const act = (action: DiplomacyAction) => {
     if (!selected) return;
     set(diplomacyAction(s, selected.id, action, selected.nameRu));
+  };
+  const signTreaty = (type: TreatyType) => {
+    if (!selected) return;
+    set(signDiplomaticTreaty(s, selected.id, type, selected.nameRu));
+  };
+  const influenceElection = () => {
+    if (!selected) return;
+    set(influenceForeignElection(s, selected.id, selected.nameRu));
   };
 
   return (
@@ -142,6 +160,42 @@ export function ForeignPolicy({ s, set }: { s: GameState; set: (state: GameState
                     <Btn kind="ghost" disabled={s.st.pc < 1 || s.st.fd < 20} onClick={() => act("humanitarian")}>Гуманитарная помощь</Btn>
                     <Btn kind="ghost" disabled={s.st.pc < 5 || s.st.fd < 10} onClick={() => act("influence")}>Расширить влияние</Btn>
                   </div>
+                </Panel>
+                <Panel title="Межгосударственные договоры">
+                  <p className="mb-3 text-xs leading-relaxed text-slate-400">Заключайте ограниченные по сроку соглашения с учётом уровня отношений. Каждый договор даёт небольшой регулярный эффект и исчезает по окончании срока.</p>
+                  <div className="space-y-2">
+                    {DIPLOMACY_TREATIES.map((treaty) => {
+                      const active = isTreatyActive(s, selected.id, treaty.id);
+                      const record = s.treaties?.[selected.id]?.find((item) => item.type === treaty.id && item.expiresAt > s.year * 12 + s.month);
+                      const canSign = !active && relation >= treaty.minimumRelation && s.st.pc >= treaty.pc && s.st.fd >= treaty.fd;
+                      return (
+                        <div key={treaty.id} className="rounded-lg border border-slate-700 bg-slate-900/70 p-3">
+                          <div className="font-semibold text-slate-200">{treaty.title}</div>
+                          <p className="mt-1 text-xs text-slate-400">{treaty.description}</p>
+                          <div className="mt-2 text-[11px] text-slate-500">Отношения ≥ {treaty.minimumRelation} · −{treaty.pc} ПК · −{treaty.fd} млн · {treaty.durationMonths} мес.</div>
+                          {active && record ? (
+                            <div className="mt-2 rounded-md bg-emerald-950/50 px-2 py-1.5 text-xs text-emerald-200">Действует до {monthOrdinalLabel(record.expiresAt - 1)}</div>
+                          ) : (
+                            <Btn kind="ghost" className="mt-2" disabled={!canSign} onClick={() => signTreaty(treaty.id)}>Подписать договор</Btn>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Panel>
+                <Panel title="Влияние на выборы">
+                  <p className="mb-3 text-xs leading-relaxed text-slate-400">Игровая абстракция дипломатической кампании: она не моделирует реальные выборы конкретной страны и не предсказывает их исход.</p>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Поддержка избирательных контактов</span>
+                    <b className="text-amber-200">{Math.round(electionProgress.points)} / 100</b>
+                  </div>
+                  <div className="mt-2" role="img" aria-label={`Влияние на выборы: ${Math.round(electionProgress.points)} из 100`}><Bar v={electionProgress.points} color="#f59e0b" /></div>
+                  <div className="mt-2 text-[11px] text-slate-500">Попыток: {electionProgress.attempts} · для старта нужны отношения ≥ {ELECTION_INFLUENCE_COST.minimumRelation} · −{ELECTION_INFLUENCE_COST.pc} ПК · −{ELECTION_INFLUENCE_COST.fd} млн · +{ELECTION_INFLUENCE_COST.points} влияния за действие</div>
+                  {electionProgress.resultAt !== undefined ? (
+                    <div className="mt-3 rounded-lg border border-amber-900/60 bg-amber-950/30 p-3 text-xs text-amber-100">Кампания завершена в {monthOrdinalLabel(electionProgress.resultAt)}. Игровой результат — преимущество поддержанной коалиции; это не описание реальных выборов.</div>
+                  ) : (
+                    <Btn kind="ghost" className="mt-3" disabled={(electionProgress.attempts === 0 && relation < ELECTION_INFLUENCE_COST.minimumRelation) || s.st.pc < ELECTION_INFLUENCE_COST.pc || s.st.fd < ELECTION_INFLUENCE_COST.fd || electionProgress.points >= 100} onClick={influenceElection}>Развивать избирательные связи</Btn>
+                  )}
                 </Panel>
                 <Panel title="Национальный профиль">
                   <div className="grid grid-cols-2 gap-2 text-xs">

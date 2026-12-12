@@ -99,7 +99,7 @@ export default function Game() {
           <div className="absolute -right-12 -top-24 h-72 w-72 rounded-full bg-red-950/25 blur-3xl" />
           <div className="relative">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="rounded-full border border-amber-800/70 bg-amber-950/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.2em] text-amber-200">Альфа 0.5.0 · кодовое имя «Уран» · 2003–2026</span>
+              <span className="rounded-full border border-amber-800/70 bg-amber-950/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-[.2em] text-amber-200">Альфа 0.5.0.1 · «Уран-1» · 2003–2026</span>
               {hasSave && <Btn kind="good" onClick={load}>▶ Продолжить сохранённую игру</Btn>}
             </div>
             <h1 className="mt-4 text-5xl font-black tracking-tight text-white md:text-7xl">Кремль:<span className="text-red-400">2K</span></h1>
@@ -189,7 +189,7 @@ export default function Game() {
 
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-4 text-xs text-slate-500">
           <span>Сохранение работает автоматически в браузере.</span>
-          <span className="font-semibold tracking-wide text-amber-300">Альфа 0.5.0 · «Уран»</span>
+          <span className="font-semibold tracking-wide text-amber-300">Альфа 0.5.0.1 · «Уран-1»</span>
         </footer>
       </main>
     );
@@ -248,7 +248,7 @@ export default function Game() {
             {hasEvents ? `Нужно решить события: ${s.queue.length}` : pending ? "Ожидает решения: " + (pending.type === "election" ? "выборы" : "съезд партии") : s.over ? "Игра окончена" : "Все дела месяца сделаны — можно идти дальше."}
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-wider text-amber-300 sm:text-[10px]">Альфа 0.5.0 · «Уран»</span>
+            <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-wider text-amber-300 sm:text-[10px]">Альфа 0.5.0.1 · «Уран-1»</span>
             <Btn disabled={!can} onClick={() => set(nextMonth(s))} className="px-6 py-2 text-base">Следующий месяц ▶</Btn>
           </div>
         </div>

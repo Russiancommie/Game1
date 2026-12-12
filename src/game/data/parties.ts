@@ -81,7 +81,7 @@ const BASE_ORGS: Org[] = O_ROWS.map(([id, name, leader, ide, p, from, to, fate])
 
 /** 19 additional movements and civic organizations; activation is indicator-driven rather than date-driven. */
 const URAN_ORGS: Org[] = [
-  { id: "nsdr", name: "НСДР", leader: "Денис Малиновский", ide: "nat", p: 7, from: 2004, to: 9999, fate: "политическое движение; численность в симуляторе условна", condition: (s) => s.st.pr < 48 && s.st.stb < 58 },
+  { id: "nsdr", name: "НСДР", leader: "Денис Малиновский", ide: "nat", p: 7, from: 2018, to: 9999, fate: "политическое движение; численность в симуляторе условна", condition: (s) => s.year >= 2018 && s.st.pr < 48 && s.st.stb < 58 },
   { id: "union-marxists", name: "Союз марксистов", leader: "Коллективное руководство", ide: "com", p: 8, from: 2004, to: 9999, fate: "развивается при росте левых и профсоюзных настроений", condition: (s) => (s.ide.com ?? 0) + (s.ide.soc ?? 0) >= 10 },
   { id: "russian-maoists", name: "Российская маоистская партия", leader: "Центральный комитет", ide: "com", p: 4, from: 2004, to: 9999, fate: "малая марксистско-ленинская организация", condition: (s) => (s.ide.com ?? 0) >= 7 && s.st.lv < 55 },
   { id: "revolutionary-workers", name: "Революционная рабочая партия", leader: "Коллективный актив", ide: "com", p: 6, from: 2004, to: 9999, fate: "зависит от силы трудовых организаций", condition: (s) => (s.ide.com ?? 0) >= 6 && s.st.lv < 50 },

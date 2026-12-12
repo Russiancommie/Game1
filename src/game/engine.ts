@@ -1,4 +1,4 @@
-import type { CampaignProgress, CampaignResult, CampaignScenario, DiffId, Eff, FocusNode, GEvent, GameState, Member, Opt, StatKey, TreeId } from "./types";
+import type { CampaignProgress, CampaignResult, CampaignScenario, DiffId, DiplomaticTreaty, Eff, ElectionInfluenceState, FocusNode, GEvent, GameState, Member, Opt, StatKey, TreatyType, TreeId } from "./types";
 import {
   ALL_SYS, CONGRESSES, DIFFS, ELECTIONS, FACTIONS, FAC_START, IDEOLOGIES, MONTHS, OIL_BY_YEAR, PARLIAMENTS, START_STATS, SUB_BY_ID, SUBS,
 } from "./data/core";
@@ -9,11 +9,12 @@ import { FOCUS, FOCUS_BY_ID } from "./data/focus";
 import { BILLS, BUDGETS, MINISTRIES, govSupport, primeMinister } from "./data/gov";
 import { REAL_EVENTS } from "./data/events_real";
 import { GEN_EVENTS } from "./data/events_gen";
+import { URAN1_EVENTS } from "./data/events_uran1";
 import { ALL_CAMPAIGNS } from "./data/campaigns";
 
-export const SAVE_KEY = "kreml2k_uran_0_5_0";
-export const LEGACY_SAVE_KEYS = ["kreml2k_prealpha_v3", "er_sim_v2"];
-export const ALL_EVENTS: GEvent[] = [...REAL_EVENTS, ...GEN_EVENTS];
+export const SAVE_KEY = "kreml2k_uran_0_5_0_1";
+export const LEGACY_SAVE_KEYS = ["kreml2k_uran_0_5_0", "kreml2k_prealpha_v3", "er_sim_v2"];
+export const ALL_EVENTS: GEvent[] = [...REAL_EVENTS, ...URAN1_EVENTS, ...GEN_EVENTS];
 export const CAMPAIGN_BY_ID = Object.fromEntries(ALL_CAMPAIGNS.map((campaign) => [campaign.id, campaign]));
 export const EV_BY_ID: Record<string, GEvent> = Object.fromEntries(ALL_EVENTS.map((e) => [e.id, e]));
 export const DIFF_BY_ID = Object.fromEntries(DIFFS.map((d) => [d.id, d]));
@@ -57,7 +58,7 @@ export function newGame(diff: DiffId, options: NewGameOptions = {}): GameState {
   const customMembers = options.customMember ? [options.customMember] : [];
   const playAs = options.playAs ?? "putin";
   const s: GameState = {
-    v: 4, diff, year: 2003, month: 1,
+    v: 5, diff, year: 2003, month: 1,
     st: { ...START_STATS, pc: START_STATS.pc + (diff === "sandbox" ? 30 : 0) },
     oil: OIL_BY_YEAR[2003],
     ide: { con: 24, cen: 19, sta: 17, pop: 9, lib: 6, nat: 6, eur: 5, soc: 5, com: 4, isl: 2.5, scl: 2.5 },
@@ -77,7 +78,7 @@ export function newGame(diff: DiffId, options: NewGameOptions = {}): GameState {
     passed: [], billOffer: [], billTried: [],
     mods: {}, seats: 45, president: "putin", chair: "gryzlov", budget: "bal",
     campaigns: Object.fromEntries(ALL_CAMPAIGNS.map((campaign) => [campaign.id, { sideId: null, factionId: null, support: 0, operations: 0, status: "open" as const, result: null }])),
-    relations: {}, settlements: {},
+    relations: {}, settlements: {}, treaties: {}, electionInfluence: {},
     log: [`Январь 2003: вы возглавили аппарат партии «${DEFAULT_PARTY_NAME}». Впереди выборы в Госдуму.`],
     pending: null, over: null, chosenToday: 0,
     hist: [],
@@ -102,11 +103,43 @@ export function normalizeSave(value: unknown): GameState | null {
   const base = newGame(raw.diff, { playAs: raw.playAs ?? "putin", customMember: customMembers[0] });
   const validEvents = new Set(ALL_EVENTS.map((event) => event.id));
   const mem = { ...base.mem, ...(raw.mem ?? {}) };
+  const treatyTypes = new Set<TreatyType>(["trade", "science", "nonAggression", "strategic"]);
+  const treaties: GameState["treaties"] = {};
+  if (raw.treaties && typeof raw.treaties === "object") {
+    for (const [countryId, records] of Object.entries(raw.treaties)) {
+      if (!Array.isArray(records)) continue;
+      const valid = (records as unknown[]).filter((record): record is DiplomaticTreaty => {
+        if (!record || typeof record !== "object") return false;
+        const candidate = record as Partial<DiplomaticTreaty>;
+        return treatyTypes.has(candidate.type as TreatyType) && Number.isFinite(candidate.signedAt) && Number.isFinite(candidate.expiresAt);
+      }).map((record) => ({
+        type: record.type,
+        signedAt: Math.floor(record.signedAt),
+        expiresAt: Math.floor(record.expiresAt),
+      }));
+      if (valid.length) treaties[countryId] = valid;
+    }
+  }
+  const electionInfluence: GameState["electionInfluence"] = {};
+  if (raw.electionInfluence && typeof raw.electionInfluence === "object") {
+    for (const [countryId, value] of Object.entries(raw.electionInfluence)) {
+      if (!value || typeof value !== "object") continue;
+      const candidate = value as Partial<ElectionInfluenceState>;
+      const points = Number(candidate.points);
+      const attempts = Number(candidate.attempts);
+      if (!Number.isFinite(points) || !Number.isFinite(attempts)) continue;
+      electionInfluence[countryId] = {
+        points: clamp(points, 0, 100),
+        attempts: Math.max(0, Math.floor(attempts)),
+        ...(Number.isFinite(candidate.resultAt) ? { resultAt: Math.floor(candidate.resultAt!) } : {}),
+      };
+    }
+  }
   for (const member of customMembers) mem[member.id] ??= { loy: member.loy, cd: 0, used: 0 };
   return {
     ...base,
     ...raw,
-    v: 4,
+    v: 5,
     partyName: typeof raw.partyName === "string" && raw.partyName.trim() ? raw.partyName.trim().slice(0, 48) : DEFAULT_PARTY_NAME,
     playAs: typeof raw.playAs === "string" ? raw.playAs : "putin",
     customMembers,
@@ -116,6 +149,8 @@ export function normalizeSave(value: unknown): GameState | null {
     campaigns: { ...base.campaigns, ...(raw.campaigns ?? {}) },
     relations: raw.relations ?? {},
     settlements: raw.settlements ?? {},
+    treaties,
+    electionInfluence,
     queue: Array.isArray(raw.queue) ? raw.queue.filter((id) => validEvents.has(id)) : base.queue,
     fired: Array.isArray(raw.fired) ? raw.fired.filter((id) => validEvents.has(id)) : base.fired,
     log: Array.isArray(raw.log) ? raw.log.filter((line): line is string => typeof line === "string").slice(0, 120) : base.log,
@@ -248,6 +283,87 @@ const DIPLOMACY_ACTIONS: Record<DiplomacyAction, { pc: number; fd: number; relat
   humanitarian: { pc: 1, fd: 20, relation: 10, effect: { lv: 1, pr: 0.5 }, label: "Направить гуманитарную помощь" },
   influence: { pc: 5, fd: 10, relation: 16, effect: { pr: -0.5 }, label: "Расширить политическое влияние" },
 };
+
+export interface TreatyDefinition {
+  id: TreatyType;
+  title: string;
+  description: string;
+  minimumRelation: number;
+  pc: number;
+  fd: number;
+  durationMonths: number;
+  relationGain: number;
+  monthlyEffect: Eff;
+}
+
+export const DIPLOMACY_TREATIES: TreatyDefinition[] = [
+  { id: "trade", title: "Торговое соглашение", description: "Снижение барьеров и координация двусторонней торговли.", minimumRelation: -20, pc: 3, fd: 35, durationMonths: 24, relationGain: 8, monthlyEffect: { ec: 0.04, fd: 1.5 } },
+  { id: "science", title: "Соглашение о науке и образовании", description: "Университетские обмены, совместные исследования и культурные программы.", minimumRelation: 0, pc: 3, fd: 20, durationMonths: 36, relationGain: 10, monthlyEffect: { ec: 0.025, pr: 0.04 } },
+  { id: "nonAggression", title: "Пакт о консультациях и деэскалации", description: "Регулярные консультации, горячая линия и меры снижения риска инцидентов.", minimumRelation: 15, pc: 4, fd: 25, durationMonths: 36, relationGain: 12, monthlyEffect: { stb: 0.04, pr: 0.025 } },
+  { id: "strategic", title: "Договор о стратегическом партнёрстве", description: "Долгосрочная координация инфраструктуры, технологий и безопасности.", minimumRelation: 35, pc: 6, fd: 45, durationMonths: 48, relationGain: 15, monthlyEffect: { ec: 0.025, ml: 0.025, pr: 0.03 } },
+];
+
+export const ELECTION_INFLUENCE_COST = { pc: 4, fd: 30, points: 35, minimumRelation: -20 } as const;
+
+export function currentMonthOrdinal(s: Pick<GameState, "year" | "month">): number {
+  return s.year * 12 + s.month;
+}
+
+export function monthOrdinalLabel(ordinal: number): string {
+  const normalized = Math.max(12, Math.floor(ordinal)) - 1;
+  const year = Math.floor(normalized / 12);
+  const month = normalized % 12;
+  return `${MONTHS[month]} ${year}`;
+}
+
+export function isTreatyActive(s: GameState, countryId: string, type: TreatyType): boolean {
+  const now = currentMonthOrdinal(s);
+  return (s.treaties?.[countryId] ?? []).some((treaty) => treaty.type === type && treaty.expiresAt > now);
+}
+
+export function signDiplomaticTreaty(s0: GameState, countryId: string, type: TreatyType, countryName: string): GameState {
+  const terms = DIPLOMACY_TREATIES.find((treaty) => treaty.id === type);
+  const now = currentMonthOrdinal(s0);
+  if (!terms || !countryId || isTreatyActive(s0, countryId, type)) return s0;
+  if ((s0.relations[countryId] ?? 0) < terms.minimumRelation || s0.st.pc < terms.pc || s0.st.fd < terms.fd) return s0;
+
+  const s = clone(s0);
+  s.st.pc -= terms.pc;
+  s.st.fd -= terms.fd;
+  const existing = (s.treaties[countryId] ?? []).filter((treaty) => treaty.expiresAt > now && treaty.type !== type);
+  s.treaties[countryId] = [...existing, { type, signedAt: now, expiresAt: now + terms.durationMonths }];
+  s.relations[countryId] = clamp((s.relations[countryId] ?? 0) + terms.relationGain, -100, 100);
+  applyEff(s, { pr: 0.3 }, true);
+  s.log.unshift(`${dateStr(s)}: подписан договор «${terms.title}» с государством «${countryName}»; срок — ${terms.durationMonths} месяцев.`);
+  if (s.log.length > 120) s.log.length = 120;
+  return s;
+}
+
+export function influenceForeignElection(s0: GameState, countryId: string, countryName: string): GameState {
+  const progress = s0.electionInfluence?.[countryId] ?? { points: 0, attempts: 0 };
+  if (!countryId || progress.resultAt !== undefined || (progress.attempts === 0 && (s0.relations[countryId] ?? 0) < ELECTION_INFLUENCE_COST.minimumRelation)) return s0;
+  if (s0.st.pc < ELECTION_INFLUENCE_COST.pc || s0.st.fd < ELECTION_INFLUENCE_COST.fd) return s0;
+
+  const s = clone(s0);
+  const points = clamp(progress.points + ELECTION_INFLUENCE_COST.points, 0, 100);
+  const resultAt = points >= 100 ? currentMonthOrdinal(s) : undefined;
+  s.electionInfluence[countryId] = {
+    points,
+    attempts: progress.attempts + 1,
+    ...(resultAt !== undefined ? { resultAt } : {}),
+  };
+  s.st.pc -= ELECTION_INFLUENCE_COST.pc;
+  s.st.fd -= ELECTION_INFLUENCE_COST.fd;
+  s.relations[countryId] = clamp((s.relations[countryId] ?? 0) - (resultAt === undefined ? 3 : 10), -100, 100);
+  applyEff(s, resultAt === undefined ? { pr: -0.3, co: 0.1 } : { ap: 1, pr: 1, stb: -0.5, co: 0.5 }, true);
+  const country = countryName || countryId;
+  const resultText = resultAt === undefined
+    ? `кампания влияния в «${country}» достигла ${points}%`
+    : `в игровой модели поддержанная коалиция в «${country}» получила преимущество; результат не описывает реальные выборы`;
+  s.log.unshift(`${dateStr(s)}: внешняя политика — ${resultText}.`);
+  if (s.log.length > 120) s.log.length = 120;
+  return s;
+}
 
 export function diplomacyAction(s0: GameState, countryId: string, action: DiplomacyAction, countryName: string): GameState {
   const terms = DIPLOMACY_ACTIONS[action];
@@ -470,6 +586,38 @@ function monthlyDynamics(s: GameState) {
   }
 }
 
+function applyDiplomaticTreaties(s: GameState) {
+  const now = currentMonthOrdinal(s);
+  const effects: Partial<Record<StatKey, number>> = {};
+  for (const [countryId, records] of Object.entries(s.treaties ?? {})) {
+    const active: DiplomaticTreaty[] = [];
+    for (const treaty of records) {
+      const definition = DIPLOMACY_TREATIES.find((candidate) => candidate.id === treaty.type);
+      if (!definition) continue;
+      if (treaty.expiresAt <= now) {
+        s.log.unshift(`${dateStr(s)}: завершился договор «${definition.title}» с государством ${countryId}.`);
+        continue;
+      }
+      active.push(treaty);
+      for (const [key, value] of Object.entries(definition.monthlyEffect)) {
+        if (typeof value !== "number") continue;
+        const stat = key as StatKey;
+        effects[stat] = (effects[stat] ?? 0) + value;
+      }
+    }
+    if (active.length) s.treaties[countryId] = active;
+    else delete s.treaties[countryId];
+  }
+
+  const caps: Record<StatKey, number> = { ap: 0.1, pc: 0, fd: 3, un: 0.15, stb: 0.15, ec: 0.2, lv: 0.1, ml: 0.15, pr: 0.15, fr: 0.1, co: 0.15 };
+  const capped: Eff = {};
+  for (const [key, value] of Object.entries(effects)) {
+    if (value !== undefined) capped[key] = clamp(value, -caps[key as StatKey], caps[key as StatKey]);
+  }
+  applyEff(s, capped, true);
+  if (s.log.length > 120) s.log.length = 120;
+}
+
 function checkEnd(s: GameState) {
   const d = DIFF_BY_ID[s.diff];
   if (s.over) return;
@@ -489,6 +637,7 @@ export function nextMonth(s0: GameState): GameState {
   const s = clone(s0);
   if (s.over) return s;
   monthlyDynamics(s);
+  applyDiplomaticTreaties(s);
   s.hist.push({ y: s.year, m: s.month, ap: Math.round(s.st.ap), ec: Math.round(s.st.ec) });
   checkEnd(s);
   if (s.over) return s;
@@ -818,8 +967,8 @@ export function runElection(s0: GameState, elId: string, candId: string, stratId
       s.president = cand.id;
       s.flags.consec = s.president === s0.president ? (s.flags.consec ?? 0) + 1 : 1;
       applyEff(s, cand.e);
-      applyEff(s, { ap: (official - 50) * 0.04, un: 1 });
-      lines.push(`${cand.name} избран президентом.`);
+      applyEff(s, { ap: (official - 50) * 0.04, un: 1, stb: 2 });
+      lines.push(`${cand.name} ${cand.id === s0.president ? "переизбран" : "избран"} президентом; стабильность повышается.`);
       s.log.unshift(`${dateStr(s)}: ${el.title}: победа — ${cand.name} (${official.toFixed(1)}%)`);
     } else {
       lines.push("Кандидат партии проиграл президентские выборы.");
@@ -841,7 +990,11 @@ export function runElection(s0: GameState, elId: string, candId: string, stratId
       for (const [k, v] of Object.entries(cand.e)) if (typeof v === "number") half[k] = Math.round(v * 0.5 * 10) / 10;
       applyEff(s, half);
     }
-    applyEff(s, { ap: (official - s.st.ap) * 0.1, un: seats >= 50 ? 1 : -4 });
+    const majority = seats >= 50;
+    applyEff(s, { ap: (official - s.st.ap) * 0.1, un: majority ? 1 : -4, stb: majority ? 2 : -4 });
+    lines.push(majority
+      ? "Парламентское большинство укрепляет устойчивость правительства."
+      : "Потеря большинства снижает стабильность и усложняет формирование правительства.");
     s.log.unshift(`${dateStr(s)}: ${el.title}: ${official.toFixed(1)}%, ${seats.toFixed(0)}% мест`);
   }
   // протесты после фальсификаций
